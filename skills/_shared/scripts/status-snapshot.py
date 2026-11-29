@@ -6,6 +6,7 @@ from datetime import datetime, timezone
 import json
 from pathlib import Path
 import re
+import runpy
 import sys
 import tempfile
 import time
@@ -294,6 +295,14 @@ def main():
             payload = json.dumps(report, ensure_ascii=False, indent=2, allow_nan=False) + "\n"
             ignore_generated(args.root)
             atomic_write(path, payload)
+            # Keep the same lock through HTML publication so an older writer
+            # cannot finish after a newer one. JSON remains authoritative.
+            try:
+                renderer = runpy.run_path(str(Path(__file__).with_name("status-page.py")))
+                renderer["render_page"](args.root, report)
+            except (OSError, ValueError, ImportError, KeyError) as exc:
+                print(f"status-snapshot: status.json saved, but STATUS.html was not refreshed: {exc}. "
+                      "Run status-report to retry from the saved snapshot.", file=sys.stderr)
         print(path)
     except (OSError, ValueError, KeyError, TypeError, AttributeError) as exc:
         print(f"status-snapshot: {exc}", file=sys.stderr)
