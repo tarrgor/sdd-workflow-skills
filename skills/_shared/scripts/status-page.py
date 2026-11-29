@@ -1,10 +1,8 @@
 #!/usr/bin/env python3
 """Render a project's status report as `STATUS.html` at its root.
 
-`project-status` reconciles the snapshot, and `status-report` calls this script to render it.
-This script only renders: it takes that report as one JSON
-object, drops it into `../status-template.html` and writes the page, so the page cannot disagree
-with the report and looks the same on every run.
+The status snapshot helper calls the same renderer after each committed change.
+The CLI renders an existing snapshot or a supplied report without changing the JSON.
 
     python3 status-page.py <project-root> [report.json | --snapshot]     # report from the file, or stdin
 
@@ -30,41 +28,21 @@ TEMPLATE = os.path.join(os.path.dirname(os.path.abspath(__file__)), os.pardir,
                         "status-template.html")
 
 
-def main(argv):
-    if len(argv) not in (2, 3):
-        print("usage: status-page.py <project-root> [report.json | --snapshot]", file=sys.stderr)
-        return 2
-    root = argv[1]
-    if not os.path.isdir(root):
-        print("status-page.py: %s is not a directory" % root, file=sys.stderr)
-        return 2
+class RenderError(ValueError):
+    def __init__(self, code, message):
+        super().__init__(message)
+        self.code = code
 
-    try:
-        if len(argv) == 3 and argv[2] == "--snapshot":
-            store = runpy.run_path(os.path.join(os.path.dirname(__file__), "status-snapshot.py"))
-            report = store["current"](store["snapshot"](store["Path"](root)))
-        elif len(argv) == 3:
-            with open(argv[2], encoding="utf-8-sig") as handle:
-                report = json.load(handle)
-        else:
-            report = json.loads(sys.stdin.buffer.read().decode("utf-8-sig"))
-    except (OSError, ValueError) as err:
-        print("status-page.py: cannot read the report as JSON: %s" % err, file=sys.stderr)
-        return 3
-    if not isinstance(report, dict):
-        print("status-page.py: the report is not a JSON object", file=sys.stderr)
-        return 3
 
+def render_page(root, report):
+    """Atomically replace the HTML with a render of the caller's exact report."""
     try:
         with open(TEMPLATE, encoding="utf-8") as handle:
             template = handle.read()
     except OSError as err:
-        print("status-page.py: cannot read the template: %s" % err, file=sys.stderr)
-        return 4
+        raise RenderError(4, f"cannot read the template: {err}") from err
     if template.count(PLACEHOLDER) != 1:
-        print("status-page.py: the template carries %d placeholders, expected 1"
-              % template.count(PLACEHOLDER), file=sys.stderr)
-        return 4
+        raise RenderError(4, f"the template carries {template.count(PLACEHOLDER)} placeholders, expected 1")
 
     data = (json.dumps(report, ensure_ascii=False)
             .replace("&", "\\u0026").replace("<", "\\u003c").replace(">", "\\u003e"))
@@ -79,14 +57,53 @@ def main(argv):
             handle.write(page)
         os.replace(scratch, target)
     except OSError as err:
-        print("status-page.py: cannot write %s: %s" % (target, err), file=sys.stderr)
         try:
             if scratch is not None:
                 os.remove(scratch)
         except OSError:
             pass
-        return 5
-    print(target)
+        raise RenderError(5, f"cannot write {target}: {err}") from err
+    return target
+
+
+def main(argv):
+    if len(argv) not in (2, 3):
+        print("usage: status-page.py <project-root> [report.json | --snapshot]", file=sys.stderr)
+        return 2
+    root = argv[1]
+    if not os.path.isdir(root):
+        print("status-page.py: %s is not a directory" % root, file=sys.stderr)
+        return 2
+
+    try:
+        if len(argv) == 3 and argv[2] == "--snapshot":
+            store = runpy.run_path(os.path.join(os.path.dirname(__file__), "status-snapshot.py"))
+            path = store["snapshot"](store["Path"](root))
+            # Read and install under the writers’ lock, never publish an older snapshot.
+            with store["locked"](path.with_suffix(".json.lock")):
+                target = render_page(root, store["current"](path))
+            print(target)
+            return 0
+        elif len(argv) == 3:
+            with open(argv[2], encoding="utf-8-sig") as handle:
+                report = json.load(handle)
+        else:
+            report = json.loads(sys.stdin.buffer.read().decode("utf-8-sig"))
+    except RenderError as err:
+        print(f"status-page.py: {err}", file=sys.stderr)
+        return err.code
+    except (OSError, ValueError) as err:
+        print("status-page.py: cannot read the report as JSON: %s" % err, file=sys.stderr)
+        return 3
+    if not isinstance(report, dict):
+        print("status-page.py: the report is not a JSON object", file=sys.stderr)
+        return 3
+
+    try:
+        print(render_page(root, report))
+    except RenderError as err:
+        print(f"status-page.py: {err}", file=sys.stderr)
+        return err.code
     return 0
 
 

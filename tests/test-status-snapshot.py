@@ -1,4 +1,6 @@
 import json
+import os
+import shutil
 from pathlib import Path
 import subprocess
 import sys
@@ -32,11 +34,12 @@ class StatusTest(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name)
+        self.scripts = SCRIPTS
         self.snapshot = self.root / ".project" / "status.json"
         self.page = self.root / "STATUS.html"
 
     def cmd(self, script, *args, payload=None):
-        return subprocess.run([sys.executable, str(SCRIPTS / script), str(self.root), *args],
+        return subprocess.run([sys.executable, str(self.scripts / script), str(self.root), *args],
                               input=json.dumps(payload) if payload is not None else None,
                               capture_output=True, encoding="utf-8", check=False)
 
@@ -50,6 +53,53 @@ class StatusTest(unittest.TestCase):
 
     def read(self):
         return json.loads(self.snapshot.read_text(encoding="utf-8"))
+
+    def rendered(self):
+        raw = self.page.read_text(encoding="utf-8")
+        return json.loads(raw.split('<script type="application/json" id="project-status">', 1)[1]
+                          .split("</script>", 1)[0])
+
+    def test_automatic_render_is_exact_and_no_op_does_not_rewrite(self):
+        self.mutate("replace", fixture())
+        self.assertEqual(self.rendered(), self.read())
+        self.mutate("patch", {"prs": [PR]})
+        self.assertEqual(self.rendered(), self.read())
+        os.utime(self.page, (1_000_000_000, 1_000_000_000))
+        mtime = self.page.stat().st_mtime_ns
+        self.mutate("patch", {"prs": [PR]})
+        self.assertEqual(self.page.stat().st_mtime_ns, mtime)
+        self.mutate("patch", {"prs": [{**PR, "checks": "unknown"}]}, success=False)
+        self.assertEqual(self.page.stat().st_mtime_ns, mtime)
+        self.mutate("patch", {"remove_prs": [30]})
+        self.assertEqual(self.rendered()["prs"], [])
+        self.assertEqual(self.rendered()["issues"][0]["state"], "ready")
+        self.mutate("patch", {"issues": [issue(12, closed=True)]})
+        self.assertEqual(self.rendered()["issues"][0]["state"], "closed")
+        self.assertEqual(self.rendered(), self.read())
+
+    def test_render_failure_preserves_previous_html_and_recovery_uses_saved_json(self):
+        private_tools = self.root / "bundled"
+        shutil.copytree(SCRIPTS.parent, private_tools)
+        self.scripts = private_tools / "scripts"
+        self.mutate("replace", fixture())
+        old_page = self.page.read_bytes()
+        old_rev = self.rev()
+        template = private_tools / "status-template.html"
+        good_template = template.read_bytes()
+        template.write_text("No placeholder", encoding="utf-8")
+        result = self.mutate("patch", {"issues": [issue(12, closed=True)]}, old_rev)
+        self.assertIn("status.json saved, but STATUS.html was not refreshed", result.stderr)
+        self.assertIn("Run status-report", result.stderr)
+        self.assertEqual(result.stdout.strip(), str(self.snapshot))
+        self.assertNotEqual(self.rev(), old_rev)
+        self.assertTrue(self.read()["issues"][0]["closed"])
+        self.assertEqual(self.page.read_bytes(), old_page)
+        snapshot_bytes = self.snapshot.read_bytes()
+        template.write_bytes(good_template)
+        result = self.cmd("status-page.py", "--snapshot")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.rendered(), self.read())
+        self.assertEqual(self.snapshot.read_bytes(), snapshot_bytes)
 
     def test_incremental_pr_lifecycle_and_blockers(self):
         self.mutate("replace", fixture(), EMPTY)
@@ -121,6 +171,9 @@ class StatusTest(unittest.TestCase):
             self.assertEqual(sorted([a.returncode, b.returncode]), [0, 1])
             state = self.read()
             self.assertTrue(bool(state["prs"]) ^ bool(state["finding_items"]))
+            self.assertEqual(self.rendered(), state)
+            self.mutate("patch", {"last_meeting": "2026-11-29"}, self.rev())
+            self.assertEqual(self.rendered(), self.read())
         finally:
             for proc in (a, b):
                 if proc.poll() is None:

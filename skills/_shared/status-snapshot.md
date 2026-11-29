@@ -1,6 +1,6 @@
 # Local project status contract
 
-`project-status` does a full reconciliation. `status-report` renders without gathering. Workflow mutations update only the affected parts of the existing snapshot after confirmation, without running either skill or automatically regenerating HTML. Keep these generated files out of commits: `/.project/status.json`, `/.project/status.json.lock`, `/STATUS.html`. The helper adds missing entries to the root `.gitignore`. Never stage generated files, including if the repo already tracks them.
+`project-status` does a full reconciliation. `status-report` renders without gathering. Workflow mutations update only the affected parts of the existing snapshot after confirmation, without running either skill or querying GitHub again. After an actual write, the helper rerenders `STATUS.html` once from the committed snapshot under the same lock. No-op patches do not render. Keep these generated files out of commits: `/.project/status.json`, `/.project/status.json.lock`, `/STATUS.html`. The helper adds missing entries to the root `.gitignore`. Never stage generated files, including if the repo already tracks them.
 
 Run from any directory, with the project work-tree root and the bundled script addressed explicitly. See [runtime adapters](runtime-adapters.md) for Python on each host:
 
@@ -10,7 +10,7 @@ python3 <scripts/status-snapshot.py> <root> replace <full.json> --expect <revisi
 python3 <scripts/status-snapshot.py> <root> patch <delta.json> --expect <revision>
 ```
 
-Read the revision before gathering facts for any write. Inputs are UTF-8 files outside the repo or stdin (`-`); never put JSON or user-written titles in a shell word. On contention, read the new revision and re-confirm only the affected facts (full gather for `replace`). If missing or invalid, skip incremental writes; tell the user to run `project-status` next time they need the report. Do not fail or retry the original GitHub mutation because a local status update failed. Discard a delta if its supposed facts have been overtaken. The store is per work tree; for workflows in child work trees, the coordinator updates its own snapshot from verified outcomes, not by copying a worker's snapshot.
+Read the revision before gathering facts for any write. Inputs are UTF-8 files outside the repo or stdin (`-`); never put JSON or user-written titles in a shell word. On contention, read the new revision and re-confirm only the affected facts (full gather for `replace`). If missing or invalid, skip incremental writes; tell the user to run `project-status` next time they need the report. Do not fail or retry the original GitHub mutation because a local status update failed. If only rendering fails, the helper exits successfully with the saved JSON path and a stderr warning; report that the prior HTML may be stale, and suggest `status-report` to retry without gathering. Discard a delta if its supposed facts have been overtaken. The store is per work tree; for workflows in child work trees, the coordinator updates its own snapshot from verified outcomes, not by copying a worker's snapshot.
 
 ## Full input
 
