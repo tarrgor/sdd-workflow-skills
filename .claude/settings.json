@@ -1,0 +1,10 @@
+{
+  "extraKnownMarketplaces": {
+    "agent-plugins": {
+      "source": { "source": "github", "repo": "tarrgor/agent-plugins" }
+    }
+  },
+  "enabledPlugins": {
+    "sdd-workflow@agent-plugins": true
+  }
+}
