@@ -1,5 +1,5 @@
 # MDBase knowledge bridge experiment
 
-Issue #16. The `implement-issue` skill keeps local Knowledge as its primary store and optionally stages new or corrected notes in MDBase. Repo-specific and uncertain notes retain their repo scope; only independently reusable notes are global. No publish action, backfill, or installation change.
+Issue #16. `implement-issue` searches published MDBase knowledge in the current repo context first, opens relevant hits in full, and uses local Knowledge for uncovered or potentially newer information. Missing or failed MDBase leaves the local path intact. New or corrected notes are still written locally first and optionally staged in MDBase; uncertain scope is repo-specific. No automatic publication, backfill, or configuration switches.
 
-Verified the GitHub diff was an insertion in Step 6, with the old skill text unchanged. Checked local-first ordering, fallback, scope, staging-only, and deduplication instructions. Skipped build and independent review for the prose-only change. A live test with synthetic notes, with and without MDBase, is still pending.
+Static checks on the GitHub branch verified lookup ordering, full reads, local fallback, conservative duplicate handling, and staging-only writes. Only the skill and this report changed. No build or independent implementation review for the prose-only change. Actual agent behavior with and without MDBase remains to be tested on synthetic data.
