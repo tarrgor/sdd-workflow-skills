@@ -65,6 +65,14 @@ GitHub operations: `../_shared/github.md` — the `gh` commands below are the re
 - Anything else found during implementation that needs the project owner's attention (scope gaps, follow-up work, potential new issues, risks, a Knowledge contradiction you couldn't settle) — write `.project/Inbox/findings-<slug>.md` describing it, for review at the next project meeting.
 - Anything learned worth keeping for future implementations (a gotcha, a convention, an architectural decision, a reusable pattern) — write it into `.project/Knowledge/`, in a subdirectory grouped by general topic (e.g. `architecture/`, `testing/`, `tooling/`); create a new subdirectory when nothing existing fits.
 
+
+After writing a new or corrected `.project/Knowledge/` entry in this run, optionally mirror it to MDBase:
+
+- If the MDBase MCP and its search, read, and staging tools are available and authorized, use them. Otherwise keep the local result and continue. A failed search or staging call does not block the issue; report the skip or error in the issue report, without retrying an ambiguous write. Do not mirror unchanged files, backlog, reports, or findings.
+- Use the saved note as the source of truth: stage the same substantive Markdown with a traceable repo/file source (and revision if available) and a matching one- or two-level category. Do not send secrets, personal data, or sensitive internal details; skip if they cannot be removed without changing the substance. Do not publish, approve, or change permissions.
+- Set `project` to the canonical `owner/repo` for repo-specific or uncertain knowledge. Omit it only when the complete note applies unchanged elsewhere without repo conventions, implementation details, or local measurements. If the repo cannot be identified and the note is not independently global, skip rather than stage it as global.
+- Before staging, compare matching published knowledge in the chosen scope and any open drafts visible through authorized tools. Skip duplicates. For an unambiguous correction to the same published entry in the same scope, use its exact entry ID and revision as `base`; never replace a pending draft or broaden visibility. If a visible match cannot be resolved safely, skip and report it. Stage at most once per changed note and leave the proposal for human review.
+
 ## 7. Publish
 
 - Commit only the issue-related changes, with a message referencing the issue.
