@@ -40,13 +40,7 @@ GitHub operations: `../_shared/github.md` — the `gh` commands below are the re
 - If something genuinely blocks a correct implementation (not resolvable from the codebase or convention), post one concise comment on the issue explaining the ambiguity, then stop and wait. Resume once answered. Non-interactive: park instead.
 
 
-### Knowledge lookup checkpoint
-
-Complete this checkpoint immediately after understanding the issue, **before consulting local Knowledge or making the first implementation edit**. Follow this order:
-
-1. Resolve the canonical GitHub `owner/repo` from the issue repository. Discover the configured MDBase tools if needed. If the repo is known and the tools are available and authorized, call `search_entries` with that repo as `project` and a query specific to this issue. Category lookup or filtering is optional; it does not replace the search.
-2. Open each relevant search hit in full with `get_entry` using the same repo scope. A search preview is not a full read. If there are no useful hits, or lookup cannot complete (unknown repo, unavailable tool, denied access, or error), proceed locally and record the actual outcome or reason in the issue report. Do not postpone lookup until verification or staging.
-3. Consult relevant `.project/Knowledge/` notes for gaps, possible newer corrections, or as the full fallback. Scan names and read only plausible candidates per conventions. Skip a local copy only when the MDBase entry already covers the relevant knowledge and there is no indication of a newer correction; a shared title or topic is not enough. Treat relevant knowledge as binding unless your own investigation disproves a checkable claim; handle corrections in Step 6.
+- **Knowledge lookup checkpoint:** Read and follow [the shared lookup procedure](../_shared/knowledge-lookup.md) now, before local Knowledge or implementation edits. Carry the outcome into the report.
 
 ## 4. Create the branch
 
@@ -72,15 +66,7 @@ Complete this checkpoint immediately after understanding the issue, **before con
 - A Knowledge entry whose claim your own work disproved — correct it in place, per the conventions governance rule: fix the wrong claim, leave the rest of the entry alone, and record the correction in the report (Step 8). Only raise it as a finding instead when the correct value isn't unambiguous, or when fixing it would mean rewriting or deleting the entry.
 - Anything else found during implementation that needs the project owner's attention (scope gaps, follow-up work, potential new issues, risks, a Knowledge contradiction you couldn't settle) — write `.project/Inbox/findings-<slug>.md` describing it, for review at the next project meeting.
 - Anything learned worth keeping for future implementations (a gotcha, a convention, an architectural decision, a reusable pattern) — write it into `.project/Knowledge/`, in a subdirectory grouped by general topic (e.g. `architecture/`, `testing/`, `tooling/`); create a new subdirectory when nothing existing fits.
-
-
-For **each** new or substantively corrected `.project/Knowledge/` file in this run, complete the MDBase staging check before finalizing the issue report. The local write happens first; do not mirror unchanged files, backlog, reports, or findings.
-
-- If the required MDBase tools are available and authorized, check the candidate and call `stage_proposal` unless a rule below requires skipping it. Unavailable or failed calls do not block the local issue; never retry an ambiguous write.
-- Use the saved note as the source of truth: stage the same substantive Markdown with a traceable repo/file source (and revision if available) and a matching one- or two-level category. Do not send secrets, personal data, or sensitive internal details; skip if they cannot be removed without changing the substance. Do not publish, approve, or change permissions.
-- Set `project` to the canonical `owner/repo` for repo-specific or uncertain knowledge. Omit it only when the complete note applies unchanged elsewhere without repo conventions, implementation details, or local measurements. If the repo cannot be identified and the note is not independently global, skip rather than stage it as global.
-- Before staging, compare matching published knowledge in the chosen scope and any open drafts visible through authorized tools. Skip duplicates. For an unambiguous correction to the same published entry in the same scope, use its exact entry ID and revision as `base`; never replace a pending draft or broaden visibility. If a visible match cannot be resolved safely, skip it. If no corresponding published entry exists in the chosen scope, an eligible corrected note can be staged as a new entry. Stage at most once per changed note and leave it for human review.
-- Record one outcome per local file in `.project/Reports/<slug>.md`: the returned `entry` and `proposal_version`, or a concrete reason for skipping or failing (such as duplicate, ambiguous match, denied access, or timeout). A local edit alone does not count as a successful mirror.
+- Track new or substantively corrected Knowledge files through every review round. Do not stage in this step; reconcile only in Step 11.
 
 ## 7. Publish
 
@@ -112,7 +98,9 @@ This is the filter stage: the review reports for coverage, so expect low-severit
 - **Re-review** when this round fixed a high or critical finding: return to Step 9 for a fresh review, telling the reviewer which high or critical findings the previous round raised so it confirms they are gone. At most two fix rounds (three reviews). If a review reports the approach itself as wrong, end the loop — that is the user's decision (Step 11).
 - Otherwise — no findings, or only low or medium ones — say so; do not re-run the review.
 
-## 11. Suggest the next step
+## 11. Reconcile Knowledge and suggest the next step
+
+- After the last review/fix round (or an explicit review skip), read and follow [the shared Knowledge reconciliation procedure](../_shared/knowledge-reconcile.md). Update `.project/Reports/<slug>.md` with the lookup and per-file outcomes; commit and push that report to the existing branch before returning or recommending merge. This is the only MDBase staging checkpoint in this workflow.
 
 End by naming the next step: all findings addressed, none returned, or the review skipped as code-free → suggest `merge-pr`; anything unresolved or disputed, or an approach the reviewer reports as wrong → suggest the user review it and run `check-pr-comments` afterwards.
 
