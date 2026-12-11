@@ -36,10 +36,17 @@ GitHub operations: `../_shared/github.md` — the `gh` commands below are the re
 - Read any project instruction file (`CLAUDE.md`, `AGENTS.md`) and the relevant code/tests before acting.
 - Fetch the issue's title, body, labels, linked context, and all comments (`gh issue view <number> --comments`).
 - If the issue touches UI, styling, or any brand-facing output, also read `.project/Branding/BRAND.md` and `.project/Branding/Assets/`, if present, and implement against them (palette, typography, voice, logo/asset usage) — don't invent brand decisions the guide already made.
-- Consult published MDBase knowledge first when its MCP tools are available and authorized and the canonical `owner/repo` is known. Search for the concrete issue in that repo context (repo and global knowledge); list categories if useful, but do not require a category match. Read relevant hits in full with `get_entry` in the same scope before relying on them.
-- Use `.project/Knowledge/` for relevant gaps or as the full fallback if MDBase is unavailable, denied, fails, or yields no useful hits. Scan names and read only plausible candidates per the conventions. Skip a local copy only if the MDBase entry already covers the relevant knowledge (for example, matching source and no newer local revision); a shared topic or title alone is not enough. When a local entry may add detail or contain a newer correction, read it. Relevant knowledge is binding unless a checkable claim is contradicted by your own investigation; trust what you observe and handle corrections in Step 6.
 - Restate the acceptance criteria internally; do not implement from the title alone.
 - If something genuinely blocks a correct implementation (not resolvable from the codebase or convention), post one concise comment on the issue explaining the ambiguity, then stop and wait. Resume once answered. Non-interactive: park instead.
+
+
+### Knowledge lookup checkpoint
+
+Complete this checkpoint immediately after understanding the issue, **before consulting local Knowledge or making the first implementation edit**. Follow this order:
+
+1. Resolve the canonical GitHub `owner/repo` from the issue repository. Discover the configured MDBase tools if needed. If the repo is known and the tools are available and authorized, call `search_entries` with that repo as `project` and a query specific to this issue. Category lookup or filtering is optional; it does not replace the search.
+2. Open each relevant search hit in full with `get_entry` using the same repo scope. A search preview is not a full read. If there are no useful hits, or lookup cannot complete (unknown repo, unavailable tool, denied access, or error), proceed locally and record the actual outcome or reason in the issue report. Do not postpone lookup until verification or staging.
+3. Consult relevant `.project/Knowledge/` notes for gaps, possible newer corrections, or as the full fallback. Scan names and read only plausible candidates per conventions. Skip a local copy only when the MDBase entry already covers the relevant knowledge and there is no indication of a newer correction; a shared title or topic is not enough. Treat relevant knowledge as binding unless your own investigation disproves a checkable claim; handle corrections in Step 6.
 
 ## 4. Create the branch
 
@@ -67,12 +74,13 @@ GitHub operations: `../_shared/github.md` — the `gh` commands below are the re
 - Anything learned worth keeping for future implementations (a gotcha, a convention, an architectural decision, a reusable pattern) — write it into `.project/Knowledge/`, in a subdirectory grouped by general topic (e.g. `architecture/`, `testing/`, `tooling/`); create a new subdirectory when nothing existing fits.
 
 
-After writing a new or corrected `.project/Knowledge/` entry in this run, optionally mirror it to MDBase:
+For **each** new or substantively corrected `.project/Knowledge/` file in this run, complete the MDBase staging check before finalizing the issue report. The local write happens first; do not mirror unchanged files, backlog, reports, or findings.
 
-- If the MDBase MCP and its search, read, and staging tools are available and authorized, use them. Otherwise keep the local result and continue. A failed search or staging call does not block the issue; report the skip or error in the issue report, without retrying an ambiguous write. Do not mirror unchanged files, backlog, reports, or findings.
+- If the required MDBase tools are available and authorized, check the candidate and call `stage_proposal` unless a rule below requires skipping it. Unavailable or failed calls do not block the local issue; never retry an ambiguous write.
 - Use the saved note as the source of truth: stage the same substantive Markdown with a traceable repo/file source (and revision if available) and a matching one- or two-level category. Do not send secrets, personal data, or sensitive internal details; skip if they cannot be removed without changing the substance. Do not publish, approve, or change permissions.
 - Set `project` to the canonical `owner/repo` for repo-specific or uncertain knowledge. Omit it only when the complete note applies unchanged elsewhere without repo conventions, implementation details, or local measurements. If the repo cannot be identified and the note is not independently global, skip rather than stage it as global.
-- Before staging, compare matching published knowledge in the chosen scope and any open drafts visible through authorized tools. Skip duplicates. For an unambiguous correction to the same published entry in the same scope, use its exact entry ID and revision as `base`; never replace a pending draft or broaden visibility. If a visible match cannot be resolved safely, skip and report it. Stage at most once per changed note and leave the proposal for human review.
+- Before staging, compare matching published knowledge in the chosen scope and any open drafts visible through authorized tools. Skip duplicates. For an unambiguous correction to the same published entry in the same scope, use its exact entry ID and revision as `base`; never replace a pending draft or broaden visibility. If a visible match cannot be resolved safely, skip it. If no corresponding published entry exists in the chosen scope, an eligible corrected note can be staged as a new entry. Stage at most once per changed note and leave it for human review.
+- Record one outcome per local file in `.project/Reports/<slug>.md`: the returned `entry` and `proposal_version`, or a concrete reason for skipping or failing (such as duplicate, ambiguous match, denied access, or timeout). A local edit alone does not count as a successful mirror.
 
 ## 7. Publish
 
